@@ -22,7 +22,7 @@ float cfmAdsorb = 0;
 float cfmRegen = 0;
 
 // Tachometer Pin Assignments
-const int fanAdsorb_TACHO_PIN = 35;
+const int fanAdsorb_TACHO_PIN = 2;
 const int fanRegen_TACHO_PIN = 26;
 
 // Volatile pulse counters
@@ -34,6 +34,10 @@ portMUX_TYPE tachoMux = portMUX_INITIALIZER_UNLOCKED;
 
 // Interrupt Service Routine for Fan 1 (Adsorb)
 void IRAM_ATTR tachoISR1() {
+  static uint32_t last = 0;
+  uint32_t t = micros();
+  if (t - last < 2000) return;   // ignore <2 ms (max ~15k RPM)
+  last = t;
   portENTER_CRITICAL_ISR(&tachoMux);
   pulseCountAdsorb++;
   portEXIT_CRITICAL_ISR(&tachoMux);
@@ -41,6 +45,10 @@ void IRAM_ATTR tachoISR1() {
 
 // Interrupt Service Routine for Fan 2 (Regen)
 void IRAM_ATTR tachoISR2() {
+  static uint32_t last = 0;
+  uint32_t t = micros();
+  if (t - last < 2000) return;   // ignore <2 ms (max ~15k RPM)
+  last = t;
   portENTER_CRITICAL_ISR(&tachoMux);
   pulseCountRegen++;
   portEXIT_CRITICAL_ISR(&tachoMux);
@@ -79,7 +87,7 @@ AccelStepper stepper(motorInterfaceType, stepPin, dirPin);
 // Dimmer pins
 #define ZC_PIN 13
 #define HEATER_PIN 14
-#define HEATER2_PIN 12
+#define HEATER2_PIN 18
 dimmerLamp HeaterDimmer(HEATER_PIN, ZC_PIN);
 dimmerLamp HeaterDimmer2(HEATER2_PIN, ZC_PIN);
 
@@ -101,6 +109,8 @@ float desired_m_water = 0.081; //desired water mass flow rate (g/s); equiv to 7L
 struct Telemetry {
   float cfmAdsorb, cfmRegen;
   float s[3][3];            // [sensor][temp, pressure, humidity]
+  float stepsPerSec;
+  int heaterPct;
 };
 struct Commands {
   bool fanOn, heaterOn, motorOn;
@@ -112,7 +122,8 @@ Commands  cmd   = {true, false, false, 30.0f, 30.0f};
 SemaphoreHandle_t dataMutex;
 
 Commands localCmd = {true, false, false, 30.0f, 30.0f};   // add
-float heaterPct = 0;
+float heaterPct = 0.0f;
+int heaterTargetPct = 0;
 
 //*******************************************************//
 
@@ -188,11 +199,11 @@ void updateHardware();
 float massFlowWaterToThetaDotTransfer(float desired_flow, float regenFanPercent);
 double heaterControl(double temp,double sens);
 
-void thetaDotToStepsPerSecond(float &theta_dot) {
+float thetaDotToStepsPerSecond(float &theta_dot) {
   // Guard against NaN or negative angular velocities
   if (isnan(theta_dot) || theta_dot < 0.0f) {
     stepper.setSpeed(0.0f); // Safely halt the motor instead of holding the previous speed
-    return;
+    return 0.0f;
   }
 
   // Convert theta_dot (rad/s) to steps per second for the stepper motor
@@ -200,6 +211,7 @@ void thetaDotToStepsPerSecond(float &theta_dot) {
   float steps_per_revolution = 200.0;
   float steps_per_second = (theta_dot / (2 * PI)) * steps_per_revolution;
   stepper.setSpeed(steps_per_second);
+  return steps_per_second;
 }
 
 //*******************************************************//
@@ -253,7 +265,7 @@ void setup()
   // Initialize dimmers
   HeaterDimmer.begin(NORMAL_MODE, ON);
   HeaterDimmer2.begin(NORMAL_MODE, ON);
-  // Set dimmer level to 100% power
+  // Set dimmer level to 0% power
   HeaterDimmer.setPower(0);
   HeaterDimmer2.setPower(0);
 
@@ -282,17 +294,21 @@ void loop() {
     xSemaphoreTake(dataMutex, portMAX_DELAY);
     localCmd = cmd;
     float theta_dot = massFlowWaterToThetaDotTransfer(desired_m_water, localCmd.regenPower);
-    thetaDotToStepsPerSecond(theta_dot);
+    float sps = thetaDotToStepsPerSecond(theta_dot);
+
+    heaterPct = localCmd.heaterOn
+      ? constrain(heaterControl(60, sensor1Data[0]) * 100.0, 0.0, 100.0)
+      : 0.0;
+    heaterTargetPct = constrain((int)heaterPct, 0, 100);
+
     memcpy(telem.s[0], sensor1Data, sizeof(sensor1Data));
     memcpy(telem.s[1], sensor2Data, sizeof(sensor2Data));
     memcpy(telem.s[2], sensor3Data, sizeof(sensor3Data));
     telem.cfmAdsorb = cfmAdsorb;
     telem.cfmRegen  = cfmRegen;
+    telem.stepsPerSec = localCmd.motorOn ? sps : 0.0f;
+    telem.heaterPct = heaterTargetPct;
     xSemaphoreGive(dataMutex);
-
-    heaterPct = localCmd.heaterOn
-      ? constrain(heaterControl(60,sensor1Data[0]) * 100.0, 0.0, 100.0)
-      : 0.0;
   }
 
 
@@ -333,16 +349,17 @@ void networkTask(void *) {
     t = telem;
     xSemaphoreGive(dataMutex);
 
-    char payload[400];
+    char payload[512];
     snprintf(payload, sizeof(payload),
       "{\"cfmAdsorb\":%.2f,\"cfmRegen\":%.2f,"
       "\"sensor1\":{\"temp\":%.2f,\"pressure\":%.2f,\"humidity\":%.2f},"
       "\"sensor2\":{\"temp\":%.2f,\"pressure\":%.2f,\"humidity\":%.2f},"
       "\"sensor3\":{\"temp\":%.2f,\"pressure\":%.2f,\"humidity\":%.2f}}",
       t.cfmAdsorb, t.cfmRegen,
-      t.s[0][0], t.s[0][1], t.s[0][2],
-      t.s[1][0], t.s[1][1], t.s[1][2],
-      t.s[2][0], t.s[2][1], t.s[2][2]);
+      t.stepsPerSec, t.heaterPct,
+      isnan(t.s[0][0]) ? 0.0 : t.s[0][0], isnan(t.s[0][1]) ? 0.0 : t.s[0][1], isnan(t.s[0][2]) ? 0.0 : t.s[0][2],
+      isnan(t.s[1][0]) ? 0.0 : t.s[1][0], isnan(t.s[1][1]) ? 0.0 : t.s[1][1], isnan(t.s[1][2]) ? 0.0 : t.s[1][2],
+      isnan(t.s[2][0]) ? 0.0 : t.s[2][0], isnan(t.s[2][1]) ? 0.0 : t.s[2][1], isnan(t.s[2][2]) ? 0.0 : t.s[2][2]);
 
     http.begin(SERVER_URL);
     http.setTimeout(2000);                 // don't hang forever on a dead server
@@ -388,7 +405,7 @@ void updateHardware() {
 
   if(c.heaterOn != false)
   {
-    int targetPct = constrain((int)heaterPct, 0, 100);
+    int targetPct = heaterTargetPct;
     if (targetPct != lastHeaterPct) {
       HeaterDimmer.setPower(targetPct);
       HeaterDimmer2.setPower(targetPct);

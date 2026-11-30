@@ -31,11 +31,13 @@ regen_power = 30.0
 
 CFM_ADSORB = 0.0
 CFM_REGEN = 0.0
+STEPS_PER_SEC = 0.0
+HEATER_PCT = 0.0
 
 
 def add_sample(sample: dict) -> dict:
     """Store a sample in memory and append it to the CSV."""
-    global csv_fields, CFM_ADSORB, CFM_REGEN
+    global csv_fields, CFM_ADSORB, CFM_REGEN, STEPS_PER_SEC, HEATER_PCT
     row = {"time": datetime.now().isoformat(timespec="milliseconds")}
 
     # Flattens nested payload dicts (e.g., {"sensor1": {"temp": 24}} -> {"sensor1_temp": 24})
@@ -46,6 +48,12 @@ def add_sample(sample: dict) -> dict:
             row[key] = val
         elif key == "cfmRegen":
             CFM_REGEN = val
+            row[key] = val
+        elif key == "stepsPerSec":
+            STEPS_PER_SEC = val
+            row[key] = val
+        elif key == "heaterPct":
+            HEATER_PCT = val
             row[key] = val
         elif isinstance(val, dict):
             for sub_key, sub_val in val.items():
