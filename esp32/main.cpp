@@ -183,6 +183,14 @@ void connectWiFi() {
   }
 }
 
+const unsigned long CMD_TIMEOUT_MS = 10000;   // heater off if no good reply for 10 s
+volatile unsigned long lastCmdMs = 0;         // millis() of last good server reply; 0 = never
+
+bool commsOk() {
+  unsigned long t = lastCmdMs;
+  return t != 0 && (millis() - t) < CMD_TIMEOUT_MS;   // unsigned math survives millis() rollover
+}
+
 void networkTask(void *);
 
 //*******************************************************//
@@ -296,6 +304,7 @@ void loop() {
 
     // Publish telemetry
     xSemaphoreTake(dataMutex, portMAX_DELAY);
+    if (!commsOk()) cmd.heaterOn = false;
     localCmd = cmd;
     float theta_dot = massFlowWaterToThetaDotTransfer(desired_m_water, localCmd.regenPower);
     float sps = thetaDotToStepsPerSecond(theta_dot);
@@ -381,6 +390,7 @@ void networkTask(void *) {
         cmd.motorOn     = doc["motor_on"]     | cmd.motorOn;
         cmd.adsorbPower = doc["adsorb_power"] | cmd.adsorbPower;
         cmd.regenPower  = doc["regen_power"]  | cmd.regenPower;
+        lastCmdMs = millis();
         xSemaphoreGive(dataMutex);
       } else {
         Serial.printf("JSON error: %s\n", err.c_str());
@@ -400,6 +410,7 @@ void updateHardware() {
   static int lastHeaterPct = 0;
   Commands c;
   xSemaphoreTake(dataMutex, portMAX_DELAY);
+  if (!commsOk()) cmd.heaterOn = false;
   c = cmd;
   xSemaphoreGive(dataMutex);
 
