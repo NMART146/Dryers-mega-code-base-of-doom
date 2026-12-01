@@ -273,6 +273,7 @@ void setup()
   xTaskCreatePinnedToCore(networkTask, "net", 8192, NULL, 1, NULL, 0);
 
   ssrWindowStart = millis();
+  lastLoopTime = millis();
 }
 
 //*******************************************************//
@@ -300,7 +301,7 @@ void loop() {
     float sps = thetaDotToStepsPerSecond(theta_dot);
 
     heaterPct = localCmd.heaterOn
-      ? constrain(heaterControl(60, sensor1Data[0]) * 100.0, 0.0, 100.0)
+      ? constrain(heaterControl(60, sensor3Data[0]) * 100.0, 0.0, 100.0)
       : 0.0;
     heaterTargetPct = constrain((int)heaterPct, 0, 100);
 
@@ -355,6 +356,7 @@ void networkTask(void *) {
     char payload[512];
     snprintf(payload, sizeof(payload),
       "{\"cfmAdsorb\":%.2f,\"cfmRegen\":%.2f,"
+      "\"stepsPerSec\":%.2f,\"heaterPct\":%d,"
       "\"sensor1\":{\"temp\":%.2f,\"pressure\":%.2f,\"humidity\":%.2f},"
       "\"sensor2\":{\"temp\":%.2f,\"pressure\":%.2f,\"humidity\":%.2f},"
       "\"sensor3\":{\"temp\":%.2f,\"pressure\":%.2f,\"humidity\":%.2f}}",
@@ -427,7 +429,7 @@ void updateHardware() {
   if (c.motorOn) {
     stepper.runSpeed();
   } else {
-    stepper.stop();
+    // stepper.stop(); // not calling stepper.runSpeed() effectively stops the motor, no need to call stop(), in fact calling stop causes issues
   }
 }
 
@@ -443,18 +445,18 @@ float massFlowWaterToThetaDotTransfer(float desired_flow, float regenFanPercent)
 	//other vars will be collected with state sensors
 
   float m_air = (regenFanPercent/100)*32.66*2.0*0.47195;// L/s of air for both fans
-  float omega_3 = sensor3Data[2]/100.0; //humidity at state 3 (updated every cycle)
-  float omega_4 = sensor2Data[2]/100.0; //humidity at state 4 (updated every cycle)
+  float omega_3 = sensor1Data[2]/100.0; //humidity before wheels (at state 3) (updated every cycle)
+  float omega_4 = sensor2Data[2]/100.0; //humidity after wheels (at state 4) (updated every cycle)
   float theta_dot = (30.0 * (omega_3 - omega_4) * PI * PI * pow(r,2)*rho*h*omega_dot)/
   ((omega_3-omega_4)*(m_air*(omega_3-omega_4)+30.0*PI*pow(r,2)*rho*h*omega_3));
   
   if(m_air * (omega_3 - omega_4) > desired_m_water)
   {
-    h += 0.1;
+    h += 0.3;
   }
   else
   {
-    h -= 0.1;
+    h -= 0.3;
   }
   return theta_dot;
 }
@@ -473,6 +475,8 @@ double heaterControl(double T_in, double T_sensor)
 
   const double kp = max(0.0, (2.0 * zeta * omega_n * C_th - h_conv * A_heater) / P_max); // prop gain
   const double ki = (C_th * omega_n * omega_n) / P_max; //integ gain
+
+  if (isnan(T_sensor)) { perc_prev = 0.0; e_prev = 0.0; return 0.0; }
 
   double err = T_in - T_sensor; //temp error
   double b0 = kp + 0.5 * ki * Ts;
