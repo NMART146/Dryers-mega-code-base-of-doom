@@ -84,12 +84,16 @@ Adafruit_BME280 bme[3];
 #define motorInterfaceType 1
 AccelStepper stepper(motorInterfaceType, stepPin, dirPin);
 
-// Dimmer pins
-#define ZC_PIN 13
-#define HEATER_PIN 14
-#define HEATER2_PIN 18
-dimmerLamp HeaterDimmer(HEATER_PIN, ZC_PIN);
-dimmerLamp HeaterDimmer2(HEATER2_PIN, ZC_PIN);
+// SSR setup
+
+// #define ZC_PIN 13
+// #define HEATER_PIN 14
+// #define HEATER2_PIN 18
+// dimmerLamp HeaterDimmer(HEATER_PIN, ZC_PIN);
+// dimmerLamp HeaterDimmer2(HEATER2_PIN, ZC_PIN);
+const int SSR_PIN = 14;
+const unsigned long SSR_WINDOW_MS = 1000; // 1-second cycle window
+unsigned long ssrWindowStart = 0;
 
 
 // Storage arrays: [temp, pressure, humidity]
@@ -262,14 +266,13 @@ void setup()
   // Set constant running speed (steps per second)
   stepper.setSpeed(30);
 
-  // Initialize dimmers
-  HeaterDimmer.begin(NORMAL_MODE, ON);
-  HeaterDimmer2.begin(NORMAL_MODE, ON);
-  // Set dimmer level to 0% power
-  HeaterDimmer.setPower(0);
-  HeaterDimmer2.setPower(0);
+  // Initialize SSR pin
+  pinMode(SSR_PIN, OUTPUT);
+  digitalWrite(SSR_PIN, LOW);
 
   xTaskCreatePinnedToCore(networkTask, "net", 8192, NULL, 1, NULL, 0);
+
+  ssrWindowStart = millis();
 }
 
 //*******************************************************//
@@ -403,21 +406,23 @@ void updateHardware() {
   ledcWrite(fanAdsorb_CHANNEL, (uint8_t)(adsorb / 100.0f * 255));
   ledcWrite(fanRegen_CHANNEL,  (uint8_t)(regen  / 100.0f * 255));
 
-  if(c.heaterOn != false)
+  int targetPct = heaterTargetPct;
+  if(!c.heaterOn)
   {
-    int targetPct = heaterTargetPct;
-    if (targetPct != lastHeaterPct) {
-      HeaterDimmer.setPower(targetPct);
-      HeaterDimmer2.setPower(targetPct);
-      lastHeaterPct = targetPct;
-    }
+    targetPct = 0;
   }
-  else
-  {
-    HeaterDimmer.setPower(0);
-    HeaterDimmer2.setPower(0);
-    lastHeaterPct = 0;
+  unsigned long now = millis();
+  while (now - ssrWindowStart >= SSR_WINDOW_MS) {
+    ssrWindowStart += SSR_WINDOW_MS;
   }
+
+  unsigned long onTime = (SSR_WINDOW_MS * targetPct) / 100;
+  if (targetPct > 0 && (now - ssrWindowStart) < onTime) {
+    digitalWrite(SSR_PIN, HIGH);
+  } else {
+    digitalWrite(SSR_PIN, LOW);
+  }
+  lastHeaterPct = targetPct;
 
   if (c.motorOn) {
     stepper.runSpeed();
