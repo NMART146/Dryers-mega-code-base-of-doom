@@ -203,6 +203,8 @@ def run_gui():
     # StringVars for live CFM telemetry readouts
     cfm_adsorb_var = tk.StringVar(value=f"{CFM_ADSORB:.2f}")
     cfm_regen_var = tk.StringVar(value=f"{CFM_REGEN:.2f}")
+    steps_sec_var = tk.StringVar(value=f"{STEPS_PER_SEC:.2f}")
+    heater_pct_var = tk.StringVar(value=f"{HEATER_PCT:.2f}")
 
     # Tkinter BooleanVars initialized from the outer/global boolean state
     fan_var = tk.BooleanVar(value=fan_on)
@@ -256,6 +258,20 @@ def run_gui():
         row=row_offset + 1, column=1, sticky="e", pady=2, padx=(8, 0)
     )
 
+    ttk.Label(param_frame, text="Live Steps/Sec:", font=("Helvetica", 9, "bold")).grid(
+        row=row_offset + 2, column=0, sticky="w", pady=2
+    )
+    ttk.Label(param_frame, textvariable=steps_sec_var, font=("Helvetica", 9, "bold"), foreground="#007ACC").grid(
+        row=row_offset + 2, column=1, sticky="e", pady=2, padx=(8, 0)
+    )
+
+    ttk.Label(param_frame, text="Live Heater %:", font=("Helvetica", 9, "bold")).grid(
+        row=row_offset + 3, column=0, sticky="w", pady=2
+    )
+    ttk.Label(param_frame, textvariable=heater_pct_var, font=("Helvetica", 9, "bold"), foreground="#007ACC").grid(
+        row=row_offset + 3, column=1, sticky="e", pady=2, padx=(8, 0)
+    )
+
     def do_send_params():
         # Place code here to transmit parameters to ESP32
         sync_states()
@@ -266,7 +282,7 @@ def run_gui():
 
     ttk.Button(
         param_frame, text="Update Parameters", command=do_send_params
-    ).grid(row=row_offset + 2, column=0, columnspan=2, pady=(10, 0), sticky="ew")
+    ).grid(row=row_offset + 4, column=0, columnspan=2, pady=(10, 0), sticky="ew")
 
     actuator_frame = ttk.LabelFrame(sidebar, text=" Actuator Controls ", padding=10)
     actuator_frame.pack(fill="x", pady=(0, 10))
