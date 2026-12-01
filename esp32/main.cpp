@@ -437,7 +437,7 @@ float massFlowWaterToThetaDotTransfer(float desired_flow, float regenFanPercent)
 	//r, pi, rho, h, omega_desmax, t_test all constants
 	//other vars will be collected with state sensors
 
-  float m_air = regenFanPercent*32.66*2.0*0.47195;// L/s of air for both fans
+  float m_air = (regenFanPercent/100)*32.66*2.0*0.47195;// L/s of air for both fans
   float omega_3 = sensor3Data[2]/100.0; //humidity at state 3 (updated every cycle)
   float omega_4 = sensor2Data[2]/100.0; //humidity at state 4 (updated every cycle)
   float theta_dot = (30.0 * (omega_3 - omega_4) * PI * PI * pow(r,2)*rho*h*omega_dot)/
