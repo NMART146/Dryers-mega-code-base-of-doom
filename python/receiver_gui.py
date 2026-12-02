@@ -217,8 +217,16 @@ def run_gui():
         fan_on = fan_var.get()
         motor_on = motor_var.get()
         heater_on = heater_var.get()
-        adsorb_power = adsorb_power_var.get()
-        regen_power = regen_power_var.get()
+
+        # Convert text-field values to numbers; keep the old value if invalid
+        try:
+            adsorb_power = max(0.0, min(100.0, float(adsorb_power_var.get())))
+        except ValueError:
+            pass
+        try:
+            regen_power = max(0.0, min(100.0, float(regen_power_var.get())))
+        except ValueError:
+            pass
 
         btn_fan.config(text=f"Fan: {'ON 🟢' if fan_on else 'OFF ⚪'}")
         btn_motor.config(text=f"Motor: {'ON 🟢' if motor_on else 'OFF ⚪'}")
@@ -376,6 +384,17 @@ def run_gui():
     canvas.get_tk_widget().pack(fill="both", expand=True)
 
     def refresh():
+        def fmt(v):
+            try:
+                return f"{float(v):.2f}"
+            except (TypeError, ValueError):
+                return "--"
+
+        cfm_adsorb_var.set(fmt(CFM_ADSORB))
+        cfm_regen_var.set(fmt(CFM_REGEN))
+        steps_sec_var.set(fmt(STEPS_PER_SEC))
+        heater_pct_var.set(fmt(HEATER_PCT))
+
         with rows_lock:
             snap = rows[-PLOT_WINDOW:]
             total = len(rows)
