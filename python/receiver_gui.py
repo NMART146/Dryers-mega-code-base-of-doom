@@ -356,7 +356,7 @@ def run_gui():
     ovr_frame.pack(fill="x", pady=(0, 10))
 
     ttk.Checkbutton(
-        ovr_frame, text="Override heater % (else PID)",
+        ovr_frame, text="Override auto heater control %",
         variable=heater_ovr_var, command=sync_states,
     ).grid(row=0, column=0, columnspan=2, sticky="w")
     ttk.Label(ovr_frame, text="Heater %:").grid(row=1, column=0, sticky="w", pady=4)
@@ -364,7 +364,7 @@ def run_gui():
         row=1, column=1, sticky="e", padx=(8, 0))
 
     ttk.Checkbutton(
-        ovr_frame, text="Override stepper speed (else control law)",
+        ovr_frame, text="Override auto stepper speed control",
         variable=stepper_ovr_var, command=sync_states,
     ).grid(row=2, column=0, columnspan=2, sticky="w", pady=(8, 0))
     ttk.Label(ovr_frame, text="Steps/sec:").grid(row=3, column=0, sticky="w", pady=4)
@@ -426,6 +426,22 @@ def run_gui():
 
     # Create 3 subplots sharing the X axis
     ax_temp, ax_press, ax_hum = fig.subplots(3, 1, sharex=True)
+    
+    # Sensor key under the graphs (colors match sensor_colors in refresh())
+    key_frame = ttk.Frame(plot_frame)
+    key_frame.pack(side="bottom", fill="x", pady=(4, 0))
+
+    key_items = [
+        ("#1f77b4", "Sensor 1: top sensor, before wheels"),
+        ("#ff7f0e", "Sensor 2: top sensor, after wheels"),
+        ("#2ca02c", "Sensor 3: bottom sensor, after heater"),
+    ]
+    for color, text in key_items:
+        item = ttk.Frame(key_frame)
+        item.pack(side="left", padx=(0, 16))
+        ttk.Label(item, text="━━", foreground=color,
+                  font=("Segoe UI", 10, "bold")).pack(side="left")
+        ttk.Label(item, text=text, font=("Segoe UI", 9)).pack(side="left", padx=(2, 0))
 
     canvas = FigureCanvasTkAgg(fig, master=plot_frame)
     canvas.get_tk_widget().pack(fill="both", expand=True)
