@@ -119,13 +119,15 @@ struct Telemetry {
 struct Commands {
   bool fanOn, heaterOn, motorOn;
   float adsorbPower, regenPower;
+  bool heaterOverride; float heaterOverridePct;
+  bool motorOverride;  float motorOverrideSps;
 };
+Commands cmd      = {true, false, false, 30.0f, 30.0f, false, 0.0f, false, 0.0f};
+Commands localCmd = {true, false, false, 30.0f, 30.0f, false, 0.0f, false, 0.0f};
 
 Telemetry telem = {};
-Commands  cmd   = {true, false, false, 30.0f, 30.0f};
 SemaphoreHandle_t dataMutex;
 
-Commands localCmd = {true, false, false, 30.0f, 30.0f};   // add
 float heaterPct = 0.0f;
 int heaterTargetPct = 0;
 
@@ -305,12 +307,23 @@ void loop() {
     xSemaphoreTake(dataMutex, portMAX_DELAY);
     if (!commsOk()) cmd.heaterOn = false;
     localCmd = cmd;
-    float theta_dot = massFlowWaterToThetaDotTransfer(desired_m_water, localCmd.regenPower);
-    float sps = thetaDotToStepsPerSecond(theta_dot);
 
-    heaterPct = localCmd.heaterOn
-      ? constrain(heaterControl(60, sensor3Data[0]) * 100.0, 0.0, 100.0)
-      : 0.0;
+    float sps;
+    if (localCmd.motorOverride) {
+      sps = constrain(localCmd.motorOverrideSps, 0.0f, 1000.0f);  // matches setMaxSpeed
+      stepper.setSpeed(sps);
+    } else {
+      float theta_dot = massFlowWaterToThetaDotTransfer(desired_m_water, localCmd.regenPower);
+      sps = thetaDotToStepsPerSecond(theta_dot);
+    }
+
+    if (!localCmd.heaterOn) {
+      heaterPct = 0.0f;
+    } else if (localCmd.heaterOverride) {
+      heaterPct = constrain(localCmd.heaterOverridePct, 0.0f, 100.0f);
+    } else {
+      heaterPct = constrain(heaterControl(60, sensor3Data[0]) * 100.0, 0.0, 100.0);
+    }
     heaterTargetPct = constrain((int)heaterPct, 0, 100);
 
     memcpy(telem.s[0], sensor1Data, sizeof(sensor1Data));
@@ -389,6 +402,10 @@ void networkTask(void *) {
         cmd.motorOn     = doc["motor_on"]     | cmd.motorOn;
         cmd.adsorbPower = doc["adsorb_power"] | cmd.adsorbPower;
         cmd.regenPower  = doc["regen_power"]  | cmd.regenPower;
+        cmd.heaterOverride    = doc["heater_override"]     | cmd.heaterOverride;
+        cmd.heaterOverridePct = doc["heater_override_pct"] | cmd.heaterOverridePct;
+        cmd.motorOverride     = doc["stepper_override"]    | cmd.motorOverride;
+        cmd.motorOverrideSps  = doc["stepper_override_sps"]| cmd.motorOverrideSps;
         lastCmdMs = millis();
         xSemaphoreGive(dataMutex);
       } else {

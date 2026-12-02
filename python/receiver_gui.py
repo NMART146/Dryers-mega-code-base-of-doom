@@ -29,6 +29,11 @@ motor_on = False
 adsorb_power = 30.0
 regen_power = 30.0
 
+heater_override = False
+heater_override_pct = 0.0
+stepper_override = False
+stepper_override_sps = 0.0
+
 CFM_ADSORB = 0.0
 CFM_REGEN = 0.0
 STEPS_PER_SEC = 0.0
@@ -100,6 +105,10 @@ def receive():
         motor_on=motor_on,
         adsorb_power=adsorb_power,
         regen_power=regen_power,
+        heater_override=heater_override,
+        heater_override_pct=heater_override_pct,
+        stepper_override=stepper_override,
+        stepper_override_sps=stepper_override_sps,
     ), 200
 
 
@@ -210,10 +219,15 @@ def run_gui():
     fan_var = tk.BooleanVar(value=fan_on)
     motor_var = tk.BooleanVar(value=motor_on)
     heater_var = tk.BooleanVar(value=heater_on)
+    heater_ovr_var = tk.BooleanVar(value=heater_override)
+    heater_ovr_pct_var = tk.StringVar(value="0")
+    stepper_ovr_var = tk.BooleanVar(value=stepper_override)
+    stepper_ovr_sps_var = tk.StringVar(value="0")
 
     def sync_states():
         """Updates outer variables and UI labels based on toggle state."""
         global fan_on, motor_on, heater_on, adsorb_power, regen_power
+        global heater_override, heater_override_pct, stepper_override, stepper_override_sps
         fan_on = fan_var.get()
         motor_on = motor_var.get()
         heater_on = heater_var.get()
@@ -225,6 +239,17 @@ def run_gui():
             pass
         try:
             regen_power = max(0.0, min(100.0, float(regen_power_var.get())))
+        except ValueError:
+            pass
+        
+        heater_override = heater_ovr_var.get()
+        stepper_override = stepper_ovr_var.get()
+        try:
+            heater_override_pct = max(0.0, min(100.0, float(heater_ovr_pct_var.get())))
+        except ValueError:
+            pass
+        try:
+            stepper_override_sps = max(0.0, float(stepper_ovr_sps_var.get()))
         except ValueError:
             pass
 
@@ -326,6 +351,28 @@ def run_gui():
         actuator_frame, text="⚡ ALL OFF", command=do_all_off
     )
     btn_all_off.pack(fill="x", pady=(8, 0))
+
+    ovr_frame = ttk.LabelFrame(sidebar, text=" Manual Overrides ", padding=10)
+    ovr_frame.pack(fill="x", pady=(0, 10))
+
+    ttk.Checkbutton(
+        ovr_frame, text="Override heater % (else PID)",
+        variable=heater_ovr_var, command=sync_states,
+    ).grid(row=0, column=0, columnspan=2, sticky="w")
+    ttk.Label(ovr_frame, text="Heater %:").grid(row=1, column=0, sticky="w", pady=4)
+    ttk.Entry(ovr_frame, textvariable=heater_ovr_pct_var, width=10, justify="right").grid(
+        row=1, column=1, sticky="e", padx=(8, 0))
+
+    ttk.Checkbutton(
+        ovr_frame, text="Override stepper speed (else control law)",
+        variable=stepper_ovr_var, command=sync_states,
+    ).grid(row=2, column=0, columnspan=2, sticky="w", pady=(8, 0))
+    ttk.Label(ovr_frame, text="Steps/sec:").grid(row=3, column=0, sticky="w", pady=4)
+    ttk.Entry(ovr_frame, textvariable=stepper_ovr_sps_var, width=10, justify="right").grid(
+        row=3, column=1, sticky="e", padx=(8, 0))
+
+    ttk.Button(ovr_frame, text="Apply Overrides", command=sync_states).grid(
+        row=4, column=0, columnspan=2, pady=(6, 0), sticky="ew")
 
     # Initialize button text on GUI load
     sync_states()
