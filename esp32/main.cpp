@@ -230,7 +230,7 @@ float thetaDotToStepsPerSecond(float &theta_dot) {
 //*******************************************************//
 
 //********************* ESP32 Setup *********************//
-
+unsigned long lastLoopTime = millis();
 void setup()
 {
   Serial.begin(115200);
@@ -289,7 +289,6 @@ void setup()
 //******************* ESP32 Main Loop *******************//
 
 // Loop Timing
-unsigned long lastLoopTime = millis();
 const unsigned long LOOP_INTERVAL_MS = 100;  // 100 ms loop interval
 void loop() {
   unsigned long now = millis();
