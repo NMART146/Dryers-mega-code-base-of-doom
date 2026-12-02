@@ -189,13 +189,13 @@ def run_gui():
     ).pack(anchor="w", pady=(4, 0))
 
     latest = tk.StringVar(value="No data")
-    ttk.Label(
-        info_frame,
-        textvariable=latest,
-        font=("Segoe UI", 9, "bold"),
-        foreground="#1f77b4",
-        wraplength=240,
-    ).pack(anchor="w", pady=(6, 0))
+    # ttk.Label(
+    #     info_frame,
+    #     textvariable=latest,
+    #     font=("Segoe UI", 9, "bold"),
+    #     foreground="#1f77b4",
+    #     wraplength=240,
+    # ).pack(anchor="w", pady=(6, 0))
 
     # -------------------------------------------------------------
     # 2. NUMERIC PARAMETERS (kP, kI, Fan Power, Water Target) AND MANUAL ACTUATOR CONTROLS (Fan, Motor, Heater, All Off)
@@ -308,10 +308,10 @@ def run_gui():
     def do_send_params():
         # Place code here to transmit parameters to ESP32
         sync_states()
-        messagebox.showinfo(
-            "Parameters Updated",
-            f"Sent Parameters:\nkP: {kp_var.get()}\nkI: {ki_var.get()}\nAdsorb Power: {adsorb_power_var.get()}\nRegeneration Power: {regen_power_var.get()}\nWater/Day: {water_var.get()}",
-        )
+        # messagebox.showinfo(
+        #     "Parameters Updated",
+        #     f"Sent Parameters:\nkP: {kp_var.get()}\nkI: {ki_var.get()}\nAdsorb Power: {adsorb_power_var.get()}\nRegeneration Power: {regen_power_var.get()}\nWater/Day: {water_var.get()}",
+        # )
 
     ttk.Button(
         param_frame, text="Update Parameters", command=do_send_params
