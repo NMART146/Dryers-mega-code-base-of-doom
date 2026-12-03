@@ -223,7 +223,8 @@ float thetaDotToStepsPerSecond(float &theta_dot) {
   // Convert theta_dot (rad/s) to steps per second for the stepper motor
   // Assuming 200 steps per revolution and a gear ratio of 1:1
   float steps_per_revolution = 200.0;
-  float steps_per_second = (theta_dot / (2 * PI)) * steps_per_revolution;
+  float gearRatio = 4.0;
+  float steps_per_second = (theta_dot / (2 * PI)) * steps_per_revolution * gearRatio;
   stepper.setSpeed(steps_per_second);
   return steps_per_second;
 }
