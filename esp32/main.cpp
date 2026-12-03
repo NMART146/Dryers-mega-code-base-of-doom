@@ -7,6 +7,8 @@
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
+#include <cmath>
+#include <iostream>
 
 
 //******************** PWM Fan Setup ********************//
@@ -321,9 +323,9 @@ void loop() {
     if (!localCmd.heaterOn) {
       heaterPct = 0.0f;
     } else if (localCmd.heaterOverride) {
-      heaterPct = constrain(localCmd.heaterOverridePct, 0.0f, 100.0f);
+      heaterPct = constrain(localCmd.heaterOverridePct, 0.0f, 50.0f);
     } else {
-      heaterPct = constrain(heaterControl(60, sensor3Data[0]) * 100.0, 0.0, 100.0);
+      heaterPct = constrain(heaterControl(60, sensor3Data[0]) * 100.0, 0.0, 50.0);
     }
     heaterTargetPct = constrain((int)heaterPct, 0, 100);
 
@@ -473,11 +475,10 @@ float massFlowWaterToThetaDotTransfer(float desired_flow, float regenFanPercent)
 	//other vars will be collected with state sensors
 
   float m_air = (regenFanPercent/100)*32.66*2.0*0.47195;// L/s of air for both fans
-  float omega_3 = sensor1Data[2]/100.0; //humidity before wheels (at state 3) (updated every cycle)
-  float omega_4 = sensor2Data[2]/100.0; //humidity after wheels (at state 4) (updated every cycle)
+  float omega_3 = rh2ah(sensor1Data[2]/100.0,sensor1Data[0],sensor1Data[1]); //humidity before wheels (at state 3) (updated every cycle)
+  float omega_4 = rh2ah(sensor2Data[2]/100.0,sensor2Data[0],sensor2Data[1]); //humidity after wheels (at state 4) (updated every cycle)
   float theta_dot = (30.0 * (omega_3 - omega_4) * PI * PI * pow(r,2)*rho*h*omega_dot)/
   ((omega_3-omega_4)*(m_air*(omega_3-omega_4)+30.0*PI*pow(r,2)*rho*h*omega_3));
-  
   if(m_air * (omega_3 - omega_4) > desired_m_water)
   {
     h += 0.3;
@@ -487,6 +488,22 @@ float massFlowWaterToThetaDotTransfer(float desired_flow, float regenFanPercent)
     h -= 0.3;
   }
   return theta_dot;
+}
+
+float rh2ah (float rh, float temp, float pressure)
+{
+  float ps;
+  if (temp >= 0.0)
+  {
+    ps = 610.78 * std::exp((17.27 * temp) / (temp + 237.3));
+  }
+  else
+  {
+    ps = 610.78 * std::exp((21.875 * temp) / (temp + 265.5));
+  }
+  float pa = ps * (rh/100.0)*100;
+  float ah = 0.622 * (rh/100.0) * (pa)/(101325.0-pa);
+  return ah;
 }
 
 double heaterControl(double T_in, double T_sensor)
@@ -513,6 +530,6 @@ double heaterControl(double T_in, double T_sensor)
 
   e_prev = err; //pretty obv tbh
   perc_prev = perc_out; //also obv
-
+  
   return perc_out;
 }
