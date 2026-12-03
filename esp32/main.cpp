@@ -213,6 +213,7 @@ void tcaselect(uint8_t bus) {
 void sensorPull(uint8_t channel, float &temp, float &pressure, float &humidity);
 void updateHardware();
 float massFlowWaterToThetaDotTransfer(float desired_flow, float regenFanPercent);
+float rh2ah (float rh, float temp, float pressure);
 double heaterControl(double temp,double sens);
 
 float thetaDotToStepsPerSecond(float &theta_dot) {
