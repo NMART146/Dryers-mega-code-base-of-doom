@@ -225,6 +225,9 @@ float thetaDotToStepsPerSecond(float &theta_dot) {
   float steps_per_revolution = 200.0;
   float gearRatio = 4.0;
   float steps_per_second = (theta_dot / (2 * PI)) * steps_per_revolution * gearRatio;
+  if (steps_per_second > 20.0f) {
+    steps_per_second = 20.0f; // Ensure we don't set a negative speed
+  }
   stepper.setSpeed(steps_per_second);
   return steps_per_second;
 }
