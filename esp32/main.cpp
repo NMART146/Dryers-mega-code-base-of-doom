@@ -327,9 +327,9 @@ void loop() {
     if (!localCmd.heaterOn) {
       heaterPct = 0.0f;
     } else if (localCmd.heaterOverride) {
-      heaterPct = constrain(localCmd.heaterOverridePct, 0.0f, 50.0f);
+      heaterPct = constrain(localCmd.heaterOverridePct, 0.0f, 100.0f);
     } else {
-      heaterPct = constrain(heaterControl(60, sensor3Data[0]) * 100.0, 0.0, 50.0);
+      heaterPct = constrain(heaterControl(60, sensor3Data[0]) * 100.0, 0.0, 100.0);
     }
     heaterTargetPct = constrain((int)heaterPct, 0, 100);
 
