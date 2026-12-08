@@ -25,3 +25,13 @@ The functionality in this box does not affect what is collected in the CSV. Here
 
 ### Live Graphs
 On the right is the live graphs showing the temperature, pressure, and relative humidity of the three sensors. The units are labled along the y-axis and the sensors are labeled on the bottom.
+
+
+## Controls
+We utilized two control systems, one for the wheel speed and one for the heater power.
+
+### Wheel Control System
+The wheel control system uses a thermodynamic equation to predict an optimal wheel speed for a set water collecetion goal. It dynamically adjusts the mass enthalpy value of the fabric to settle on a true mass enthalpy value over the course of a multi-hour test.
+
+### Heater Control System
+The heater control system uses a PI controller and the heat energy equation to adjust the power to the heater to maintain the passed desired temperature. Required data period at 100ms, but this can be adjusted.
